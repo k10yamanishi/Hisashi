@@ -221,7 +221,8 @@ private struct WidgetRow: View {
                             get: { Double(model.width(widget)) },
                             set: { model.setWidth(widget, CGFloat($0)) }
                         ),
-                        in: Double(widget.widthRange.lowerBound)...Double(widget.widthRange.upperBound)
+                        // ほかの欄と合わせて島の最大の幅に収まるところまで
+                        in: Double(widget.widthRange.lowerBound)...max(Double(model.maxWidth(for: widget)), Double(widget.widthRange.lowerBound) + 1)
                     )
                     Text("\(Int(model.width(widget)))")
                         .monospacedDigit()

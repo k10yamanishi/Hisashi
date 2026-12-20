@@ -141,12 +141,40 @@ final class IslandModel {
             UserDefaults.standard.set(true, forKey: "v3DefaultApplied")
         }
         clipboard.setActive(!hiddenWidgets.contains(.clipboard))
+        fitWidths()
     }
 
     func width(_ w: NotchWidget) -> CGFloat { widgetWidths[w] ?? w.defaultWidth }
 
+    /// 開いた島の中身の幅の上限。島を置く枠（IslandController.panelSize）からはみ出すと島の位置がずれるため、
+    /// 両端の反り（14×2）と影の分を残して、この幅に収める
+    static let maxExpandedWidth: CGFloat = IslandController.panelSize.width - 40
+
+    /// 区切り線を含めた、表示している欄の幅の合計
+    private var totalWidth: CGFloat {
+        visibleWidgets.map(width).reduce(0, +) + CGFloat(max(visibleWidgets.count - 1, 0))
+    }
+
+    /// この欄に設定できる幅の上限（ほかの欄と合わせて島の最大の幅に収まる範囲）
+    func maxWidth(for w: NotchWidget) -> CGFloat {
+        let others = totalWidth - (isShown(w) ? width(w) : 0) - (isShown(w) ? 0 : -1)
+        return min(w.widthRange.upperBound, max(w.widthRange.lowerBound, Self.maxExpandedWidth - others))
+    }
+
     func setWidth(_ w: NotchWidget, _ value: CGFloat) {
-        widgetWidths[w] = min(max(value.rounded(), w.widthRange.lowerBound), w.widthRange.upperBound)
+        widgetWidths[w] = min(max(value.rounded(), w.widthRange.lowerBound), maxWidth(for: w))
+        saveWidths()
+    }
+
+    /// 幅の合計が島の最大の幅を超えていたら、余裕の大きい欄から順に縮めて収める
+    private func fitWidths() {
+        var overflow = totalWidth - Self.maxExpandedWidth
+        guard overflow > 0 else { return }
+        for w in visibleWidgets.sorted(by: { width($0) - $0.widthRange.lowerBound > width($1) - $1.widthRange.lowerBound }) {
+            guard overflow > 0 else { break }
+            let cut = min(overflow, width(w) - w.widthRange.lowerBound)
+            if cut > 0 { widgetWidths[w] = width(w) - cut; overflow -= cut }
+        }
         saveWidths()
     }
 
@@ -168,6 +196,7 @@ final class IslandModel {
         if shown { hiddenWidgets.remove(w) } else { hiddenWidgets.insert(w) }
         if w == .clipboard { clipboard.setActive(shown) }
         UserDefaults.standard.set(hiddenWidgets.map(\.rawValue), forKey: "hiddenWidgets")
+        if shown { fitWidths() }
     }
 
     /// ドラッグした欄を、落とした先の欄の位置へ移す
@@ -192,8 +221,7 @@ final class IslandModel {
 
     /// 展開時のサイズ（表示している欄の幅の合計）
     var expandedSize: CGSize {
-        let widths = visibleWidgets.map(width).reduce(0, +) + CGFloat(max(visibleWidgets.count - 1, 0))
-        return CGSize(width: max(widths, 360), height: 166)
+        return CGSize(width: min(max(totalWidth, 360), Self.maxExpandedWidth), height: 166)
     }
 
 
