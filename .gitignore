@@ -1,0 +1,6 @@
+# ビルドの途中のファイル
+.build/
+# 作ったアプリと DMG（DMG は GitHub の Releases に置く）
+build/
+# Finder が作るファイル
+.DS_Store

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.hisashi</string>
+    <key>CFBundleName</key><string>Hisashi</string>
+    <key>CFBundleDisplayName</key><string>Hisashi</string>
+    <key>CFBundleExecutable</key><string>Hisashi</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>ノッチに今日の予定を表示するために、カレンダーを読み取ります。</string>
+    <key>NSAppleEventsUsageDescription</key><string>再生中の曲を表示・操作するために、ミュージックとSpotifyにアクセスします。</string>
+</dict>
+</plist>
