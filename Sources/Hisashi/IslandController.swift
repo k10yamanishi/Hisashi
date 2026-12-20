@@ -60,9 +60,30 @@ final class IslandController {
             self.screen = s
             self.state.notch = NotchMetrics.from(s)
             self.position()
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.7)) { self.state.shown = true }
+            // 移っている間にミッションコントロールが始まっていたら、しまったままにする
+            if !self.hiddenForMissionControl {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.7)) { self.state.shown = true }
+            }
             // 出きってから、次の移動を受け付ける
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.isTransitioning = false }
+        }
+    }
+
+    /// ミッションコントロール中でしまっているか
+    private(set) var hiddenForMissionControl = false
+
+    /// ミッションコントロールが始まったら上の縁へしまい、終わったら弾ませて出す
+    func setMissionControl(_ active: Bool) {
+        guard hiddenForMissionControl != active else { return }
+        hiddenForMissionControl = active
+        if active {
+            if state.expanded { setExpanded(false) }
+            state.hovering = false
+            state.pressed = false
+            panel.ignoresMouseEvents = true // 仮想デスクトップの操作のじゃまをしない
+            withAnimation(.easeIn(duration: 0.16)) { state.shown = false }
+        } else {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.7)) { state.shown = true }
         }
     }
 
@@ -105,6 +126,8 @@ final class IslandController {
 
     /// マウス位置を見て、開く・閉じるを決める（30回/秒）
     func updateHover() {
+        // ミッションコントロール中は何もしない（マウスも受け付けない）
+        guard !hiddenForMissionControl else { return }
         let size = state.currentSize
         let f = screen.frame
         // 開いている間は少し余裕を持たせる

@@ -60,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Finder からのドラッグ中はマウスイベントが届かないことがあるので、位置を定期的にも見る
         Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.updateHover() }
 
+        // ミッションコントロール中は島をしまう（仮想デスクトップの並べ替えなどのじゃまにならないように）
+        Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+            let active = Self.isMissionControlActive()
+            self?.islands.forEach { $0.setMissionControl(active) }
+        }
+
         // ディスプレイをつないだ・外した・解像度を変えたとき
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -81,6 +87,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             island.move(to: m, animated: true)
         }
         islands.forEach { $0.updateHover() }
+    }
+
+    /// ミッションコントロール中か。公式に知る方法が無いので、その間だけ Dock が出す
+    /// 画面いっぱいの窓（レイヤー20＝Dock の高さ）があるかで見分ける。ふだんの Dock は画面いっぱいにはならない
+    static func isMissionControlActive() -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        let screenSizes = NSScreen.screens.map { $0.frame.size }
+        for w in list where (w[kCGWindowOwnerName as String] as? String) == "Dock"
+            && (w[kCGWindowLayer as String] as? Int) == Int(CGWindowLevelForKey(.dockWindow)) {
+            guard let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let width = b["Width"], let height = b["Height"] else { continue }
+            if screenSizes.contains(where: { abs($0.width - width) < 1 && abs($0.height - height) < 1 }) { return true }
+        }
+        return false
     }
 
     /// 島を出す画面の一覧（設定による）
