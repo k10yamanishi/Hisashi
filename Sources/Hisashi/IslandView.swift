@@ -169,7 +169,9 @@ private struct ExpandedContent: View {
     private func pane(_ widget: NotchWidget) -> some View {
         switch widget {
         case .music: MusicPane(model: model)
-        case .calendar: CalendarPane(calendar: model.calendar)
+        case .calendar:
+            // 閉じきる前に開き直しても今日から始まるように、開くたびに作り直す
+            CalendarPane(calendar: model.calendar).id(island.openCount)
         case .files: ShelfPane(shelf: model.shelf, isDropTargeted: island.dropTargeted)
         case .memo: MemoPane(store: model.notes)
         case .pomodoro: PomodoroPane(timer: model.pomodoro)
@@ -541,13 +543,13 @@ private struct ProgressRow: View {
 private struct CalendarPane: View {
     let calendar: CalendarMonitor
     private let cal = Calendar.current
-    /// 帯に見えている週（日曜日）
+    /// 帯に見えている7日間の初日
     @State private var visibleWeek: Date?
     private static let stripWidth = DayCell.width * 7 + DayCell.spacing * 6
 
     /// 見えている7日の月（またがるときは「12月 – 1月」、今年以外は年も付ける）
     private var monthLabel: String {
-        let first = visibleWeek ?? CalendarMonitor.weekStart(of: calendar.selectedDay)
+        let first = visibleWeek ?? calendar.currentWeek
         let last = cal.date(byAdding: .day, value: 6, to: first) ?? first
         let thisYear = cal.component(.year, from: Date())
         func label(_ d: Date, forceYear: Bool = false) -> String {
@@ -561,12 +563,12 @@ private struct CalendarPane: View {
 
     private var isTodayVisible: Bool {
         guard let visibleWeek else { return true }
-        return visibleWeek == CalendarMonitor.weekStart(of: Date())
+        return visibleWeek == calendar.currentWeek
     }
 
     /// 見えている週から n 週ずらした週（帯にある範囲だけ）
     private func shifted(_ n: Int) -> Date? {
-        let current = visibleWeek ?? CalendarMonitor.weekStart(of: calendar.selectedDay)
+        let current = visibleWeek ?? calendar.currentWeek
         guard let target = cal.date(byAdding: .day, value: 7 * n, to: current) else { return nil }
         return calendar.weeks.first { cal.isDate($0, inSameDayAs: target) }
     }
@@ -578,10 +580,10 @@ private struct CalendarPane: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { visibleWeek = week }
     }
 
-    private func jump(to day: Date) {
-        calendar.selectedDay = day
+    private func jumpToToday() {
+        calendar.selectToday()
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-            visibleWeek = CalendarMonitor.weekStart(of: day)
+            visibleWeek = calendar.currentWeek
         }
     }
 
@@ -595,7 +597,7 @@ private struct CalendarPane: View {
                     .foregroundStyle(Typo.headerColor)
                 Spacer()
                 if !cal.isDateInToday(calendar.selectedDay) || !isTodayVisible {
-                    Button("今日") { jump(to: cal.startOfDay(for: Date())) }
+                    Button("今日") { jumpToToday() }
                         .buttonStyle(.plain)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
@@ -605,15 +607,15 @@ private struct CalendarPane: View {
                 }
                 // 前の週・次の週へ（マウスでも切り替えられるように）
                 HStack(spacing: 0) {
-                    PageButton(symbol: "chevron.left", help: "前の週", enabled: canShift(-1)) { shiftWeek(-1) }
-                    PageButton(symbol: "chevron.right", help: "次の週", enabled: canShift(1)) { shiftWeek(1) }
+                    PageButton(symbol: "chevron.left", help: "前の7日間", enabled: canShift(-1)) { shiftWeek(-1) }
+                    PageButton(symbol: "chevron.right", help: "次の7日間", enabled: canShift(1)) { shiftWeek(1) }
                 }
                 .padding(.horizontal, 2)
                 .frame(height: 14)
                 .background(Capsule().fill(.white.opacity(0.07)).padding(.vertical, -2))
             }
 
-            // 日付の帯（日曜始まり。横スクロールで1週ずつ切り替わる）
+            // 日付の帯（今日が真ん中。横スクロールで7日ずつ切り替わる）
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(calendar.weeks, id: \.self) { week in
@@ -637,7 +639,7 @@ private struct CalendarPane: View {
             .frame(width: Self.stripWidth, height: 36)
             .frame(maxWidth: .infinity)
             .onAppear {
-                visibleWeek = CalendarMonitor.weekStart(of: calendar.selectedDay)
+                visibleWeek = calendar.currentWeek
             }
 
             // 予定

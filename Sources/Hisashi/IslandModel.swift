@@ -61,6 +61,8 @@ final class IslandState {
     let model: IslandModel
     var notch: NotchMetrics
     var expanded = false
+    /// 開いた回数
+    var openCount = 0
     /// 閉じた島が押されている（クリックの手応え用）
     var pressed = false
     /// 閉じた島にカーソルが乗っている（開く直前のふくらみ用）

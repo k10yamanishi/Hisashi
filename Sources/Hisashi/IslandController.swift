@@ -241,6 +241,8 @@ final class IslandController {
         }
         if open {
             model.shelf.prune()
+            state.openCount += 1
+            model.calendar.selectToday() // 前に見ていた日ではなく、いつも今日から始める
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
         // 開くときは少し弾ませ、閉じるときはすっと収める

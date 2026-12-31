@@ -39,25 +39,27 @@ final class CalendarMonitor {
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var timer: Timer?
 
-    /// 日曜始まりのカレンダー
-    static var weekCalendar: Calendar {
-        var c = Calendar.current
-        c.firstWeekday = 1
-        return c
+    /// 帯の基準にする今日（島を開くたびに更新する）
+    private(set) var today: Date = Calendar.current.startOfDay(for: Date())
+
+    /// 今日を真ん中に置いた7日間の初日（3日前）
+    var currentWeek: Date {
+        Calendar.current.date(byAdding: .day, value: -3, to: today) ?? today
     }
 
-    /// その日が含まれる週の日曜日
-    static func weekStart(of day: Date) -> Date {
-        weekCalendar.dateInterval(of: .weekOfYear, for: day)?.start ?? Calendar.current.startOfDay(for: day)
-    }
-
-    /// 帯に並べる週（今週の8週前から26週後まで。1週ずつ横に切り替える）
+    /// 帯に並べる7日間の初日（今日を中心にした7日間の8つ前から26個後まで。7日ずつ横に切り替える）
     var weeks: [Date] {
-        let thisWeek = Self.weekStart(of: Date())
-        return (-8...26).compactMap { Self.weekCalendar.date(byAdding: .weekOfYear, value: $0, to: thisWeek) }
+        (-8...26).compactMap { Calendar.current.date(byAdding: .day, value: 7 * $0, to: currentWeek) }
     }
 
-    /// 週の7日分
+    /// 今日を選び、帯の基準も今日に合わせる
+    func selectToday() {
+        let now = Calendar.current.startOfDay(for: Date())
+        if today != now { today = now }
+        if selectedDay != now { selectedDay = now }
+    }
+
+    /// 初日から7日分
     func days(inWeek start: Date) -> [Date] {
         (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: start) }
     }
