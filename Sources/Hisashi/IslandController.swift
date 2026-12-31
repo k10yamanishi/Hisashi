@@ -183,12 +183,13 @@ final class IslandController {
                 // ファイルをドラッグして来たときはすぐ開く
                 // 「乗せるだけで開く」設定のときだけ、待ち時間で開く
                 if (isFileDrag && !state.pressed)
-                    || (model.openOnHover && now.timeIntervalSince(enterTime!) >= openDelay) {
+                    || (model.openOnHover && !closedBySwipe && now.timeIntervalSince(enterTime!) >= openDelay) {
                     setExpanded(true)
                 }
             }
         } else {
             enterTime = nil
+            closedBySwipe = false
             if state.hovering { state.hovering = false }
             if state.expanded {
                 if leaveTime == nil { leaveTime = now }
@@ -208,8 +209,51 @@ final class IslandController {
     /// 下向きスワイプの溜まった量
     private var swipeAmount: CGFloat = 0
 
-    /// 閉じたノッチの上で、2本指で下へスワイプしたら開く
+    /// 上向きスワイプの移動量（開いた島の上で始めたスワイプの間だけ値が入る）
+    private var closeSwipe: CGSize?
+    /// スワイプで閉じたあと、カーソルが島から離れるまで（「乗せるだけで開く」設定ですぐ開き直さないように）
+    private var closedBySwipe = false
+    /// 開いた時刻
+    private var openedAt = Date.distantPast
+
+    /// 開いた島の上で、2本指で上へスワイプしたら閉じる
+    private func handleCloseSwipe(_ e: NSEvent) {
+        if e.phase == .began { closeSwipe = canStartCloseSwipe(e) ? .zero : nil }
+        // 指を離したあとの惰性（phase が空）では閉じない
+        guard var moved = closeSwipe, !e.phase.isEmpty else { return }
+        moved.width += e.scrollingDeltaX
+        moved.height += e.isDirectionInvertedFromDevice ? -e.scrollingDeltaY : e.scrollingDeltaY // 指を上へで増える
+        closeSwipe = moved
+        // 日付やメモを横にめくる動きでは閉じない
+        if moved.height > 30 && moved.height > abs(moved.width) * 2 {
+            closeSwipe = nil
+            closedBySwipe = true
+            setExpanded(false)
+        } else if e.phase == .ended || e.phase == .cancelled {
+            closeSwipe = nil
+        }
+    }
+
+    /// 島の上で始まったスワイプか。中身があふれている一覧の上では、スクロールを優先する
+    private func canStartCloseSwipe(_ e: NSEvent) -> Bool {
+        // 開く動きの途中は中身の位置が定まらず、一覧の上かどうかを見分けられない
+        guard Date().timeIntervalSince(openedAt) >= 0.4 else { return false }
+        guard e.window == nil || e.window === panel, !model.shelf.isDraggingOut, let root = panel.contentView else { return false }
+        let p = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+        let size = state.currentSize
+        guard abs(p.x - Self.panelSize.width / 2) <= size.width / 2, p.y >= Self.panelSize.height - size.height else { return false }
+        func overScrollable(_ v: NSView) -> Bool {
+            if let s = v as? NSScrollView, let doc = s.documentView,
+               s.convert(s.bounds, to: nil).contains(p),
+               doc.frame.height > s.contentView.bounds.height + 1 { return true }
+            return v.subviews.contains(where: overScrollable)
+        }
+        return !overScrollable(root)
+    }
+
+    /// 閉じたノッチの上で、2本指で下へスワイプしたら開く。開いているときは、上へスワイプしたら閉じる
     func handleScroll(_ e: NSEvent) {
+        if state.expanded, e.hasPreciseScrollingDeltas { handleCloseSwipe(e) } else { closeSwipe = nil }
         guard !state.expanded, state.hovering, e.hasPreciseScrollingDeltas else {
             swipeAmount = 0
             return
@@ -242,6 +286,7 @@ final class IslandController {
         if open {
             model.shelf.prune()
             state.openCount += 1
+            openedAt = Date()
             model.calendar.selectToday() // 前に見ていた日ではなく、いつも今日から始める
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }

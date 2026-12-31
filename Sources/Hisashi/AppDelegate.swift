@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }) {
             monitors.append(g)
         }
-        // ノッチの上で2本指で下にスワイプしたら開く
+        // ノッチの上で2本指で下にスワイプしたら開き、上にスワイプしたら閉じる
         let scroll: (NSEvent) -> Void = { [weak self] e in self?.islands.forEach { $0.handleScroll(e) } }
         if let g = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: scroll) {
             monitors.append(g)
